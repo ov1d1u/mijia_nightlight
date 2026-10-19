@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform, CONF_MAC
@@ -50,6 +51,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     instance = MJYD2S(hass, mac, mi_token)
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = instance
+    connect_task: asyncio.Task[None] | None = None
 
     async def _connect_and_process_queue():
         await instance.connect_if_needed()
@@ -57,8 +59,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     @callback
     def _async_discovered_device(service_info: bluetooth.BluetoothServiceInfoBleak, change: bluetooth.BluetoothChange) -> None:
         """Subscribe to bluetooth changes."""
+        nonlocal connect_task
         LOGGER.debug("New service_info: %s", service_info)
-        hass.async_create_task(_connect_and_process_queue())
+        if connect_task is not None and not connect_task.done():
+            return
+
+        # Bluetooth I/O must not hold up startup or queue duplicate attempts.
+        connect_task = entry.async_create_background_task(
+            hass,
+            _connect_and_process_queue(),
+            f"{DOMAIN} connect {mac}",
+            eager_start=False,
+        )
 
     entry.async_on_unload(
         bluetooth.async_register_callback(
