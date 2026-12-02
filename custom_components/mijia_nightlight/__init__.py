@@ -60,7 +60,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     def _async_discovered_device(service_info: bluetooth.BluetoothServiceInfoBleak, change: bluetooth.BluetoothChange) -> None:
         """Subscribe to bluetooth changes."""
         nonlocal connect_task
-        LOGGER.debug("New service_info: %s", service_info)
+        LOGGER.debug("[%s] New service_info: %s", service_info.address or mac, service_info)
         if connect_task is not None and not connect_task.done():
             return
 

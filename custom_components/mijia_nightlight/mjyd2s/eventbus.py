@@ -4,7 +4,8 @@ import logging
 LOGGER = logging.getLogger(__name__)
 
 class EventBus():
-  def __init__(self):
+  def __init__(self, mac=None):
+    self.mac = mac
     self.listeners = {}
 
   def add_listener(self, event_name, listener):
@@ -34,7 +35,8 @@ class EventBus():
 
         if exception is not None:
           LOGGER.error(
-            "Event listener failed for %s",
+            "%sEvent listener failed for %s",
+            f"[{self.mac}] " if self.mac else "",
             event_name,
             exc_info=(type(exception), exception, exception.__traceback__),
           )

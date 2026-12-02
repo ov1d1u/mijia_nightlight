@@ -6,8 +6,7 @@ from homeassistant import config_entries
 from homeassistant.const import CONF_MAC
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.components.bluetooth import (
-    async_discovered_service_info,
-    async_ble_device_from_address
+    async_discovered_service_info
 )
 from homeassistant.helpers.device_registry import format_mac
 from .mjyd2s import MJYD2S

@@ -6,7 +6,6 @@ import logging
 from Crypto.Cipher import AES
 from homeassistant.components import bluetooth
 from bleak import BleakClient
-from bleak.exc import BleakDeviceNotFoundError
 from bleak_retry_connector import establish_connection
 
 from .mjyd2sconfiguration import MJYD2SConfiguration
@@ -46,7 +45,7 @@ class MJYD2S:
         self.mac = mac
         self.mi_token = mi_token
         self.client = None
-        self.eventbus = EventBus()
+        self.eventbus = EventBus(mac)
         self._queue_in = asyncio.Queue()
         self._queue_out = OutQueue()
         self._connect_lock = asyncio.Lock()
@@ -84,7 +83,7 @@ class MJYD2S:
                 self.client = await establish_connection(
                     BleakClient,
                     device,
-                    device.name or self.mac,
+                    f"{device.name} ({self.mac})" if device.name else self.mac,
                     disconnected_callback=self._on_disconnect,
                 )
             except Exception:
@@ -105,7 +104,7 @@ class MJYD2S:
             await self._write(CHAR_19_UUID, bytes.fromhex("0000050006f2"))
             mtu_response = await self._get_response(decrypt=False)
             if mtu_response is None:
-                raise ResponseError(f"Invalid MTU response received")
+                raise ResponseError("Invalid MTU response received")
             mtu_response = bytearray(mtu_response)
             mtu_response[2] = mtu_response[2] + 1
             await asyncio.sleep(1)
@@ -195,11 +194,11 @@ class MJYD2S:
             return
 
         if self._configuration is None:
-            LOGGER.debug("Connecting because configuration is None")
+            LOGGER.debug("[%s] Connecting because configuration is None", self.mac)
         elif self._configuration.is_expired:
-            LOGGER.debug("Connecting because configuration is expired")
+            LOGGER.debug("[%s] Connecting because configuration is expired", self.mac)
         elif not self._queue_out.empty():
-            LOGGER.debug("Connecting because out queue is not empty")
+            LOGGER.debug("[%s] Connecting because out queue is not empty", self.mac)
 
         if self._configuration is None or \
             self._configuration.is_expired or \
@@ -285,7 +284,11 @@ class MJYD2S:
                 OUTGOING_MESSAGES_UPDATED_EVENT,
                 self.outgoing_messages_count,
             )
-            LOGGER.debug(f"Not connected, put message on out queue (queue size: {self._queue_out.qsize()})")
+            LOGGER.debug(
+                "[%s] Not connected, put message on out queue (queue size: %s)",
+                self.mac,
+                self._queue_out.qsize(),
+            )
 
     async def _write_message(self, msg):
         hex_msg_count = self._msg_count.to_bytes(2, byteorder='little').hex()
@@ -316,7 +319,7 @@ class MJYD2S:
             return None
 
     async def _write(self, charac, data):
-        LOGGER.debug(f">> {data.hex()}")
+        LOGGER.debug("[%s] >> %s", self.mac, data.hex())
         result = await self.client.write_gatt_char(charac, data)
         loop = asyncio.get_running_loop()
 
@@ -342,12 +345,12 @@ class MJYD2S:
     async def _notification_handler(self, sender, data):
         if sender.uuid.lower() == CHAR_19_UUID.lower() or \
             sender.uuid.lower() == CHAR_10_UUID.lower():
-            LOGGER.debug(f"<< {data.hex()}")
+            LOGGER.debug("[%s] << %s", self.mac, data.hex())
             self._queue_in.put_nowait(data)
         elif sender.uuid.lower() == CHAR_RX_UUID.lower():
             msg_count = int.from_bytes(data[0:2], byteorder='little')
             in_message = self._decrypt_message(data, msg_count)
-            LOGGER.debug(f"<< {in_message.hex()}")
+            LOGGER.debug("[%s] << %s", self.mac, in_message.hex())
             if in_message[0:2] == bytes.fromhex("0703"):
                 self.configuration = MJYD2SConfiguration(in_message)
                 return self.configuration
@@ -357,7 +360,7 @@ class MJYD2S:
             self._disconnect_task.cancel()
             self._disconnect_task = None
 
-        LOGGER.debug(f"Disconnected from {self.mac}")
+        LOGGER.debug("[%s] Disconnected", self.mac)
         self.eventbus.send(DEVICE_DISCONNECTED_EVENT)
 
     def _hkdf_extract(self, salt, input_key, hash_func):
