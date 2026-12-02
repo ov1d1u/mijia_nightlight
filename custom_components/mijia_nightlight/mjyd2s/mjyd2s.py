@@ -16,7 +16,7 @@ from .msg import (
     BrightnessMessage,
     DurationMessage,
     AmbientLimitMessage,
-    GetConfigurationMessage
+    GetConfigurationMessage,
 )
 from .queue import OutQueue
 from ..const import (
@@ -74,7 +74,9 @@ class MJYD2S:
             if self.client and self.is_connected:
                 return True
 
-            device = bluetooth.async_ble_device_from_address(self.hass, self.mac, connectable=True)
+            device = bluetooth.async_ble_device_from_address(
+                self.hass, self.mac, connectable=True
+            )
             if not device:
                 return False
 
@@ -133,7 +135,7 @@ class MJYD2S:
                 bytes.fromhex(self.mi_token),
                 64,
                 self.mi_random_key + self.mi_random_key_recv,
-                b"mible-login-info"
+                b"mible-login-info",
             )
 
             await self._write(CHAR_19_UUID, bytes.fromhex("00000300"))
@@ -145,7 +147,7 @@ class MJYD2S:
             expected_mi_device_info = hmac.new(
                 self.derived_key[0:16],
                 self.mi_random_key_recv + self.mi_random_key,
-                hashlib.sha256
+                hashlib.sha256,
             ).digest()
 
             if response == bytes.fromhex("0000000c0200"):
@@ -154,10 +156,14 @@ class MJYD2S:
                 mi_device_info_recv_part_1 = response[2:]
                 response = await self._get_response(decrypt=False)
                 mi_device_info_recv_part_2 = response[2:]
-                mi_device_info_recv = mi_device_info_recv_part_1 + mi_device_info_recv_part_2
+                mi_device_info_recv = (
+                    mi_device_info_recv_part_1 + mi_device_info_recv_part_2
+                )
 
             if mi_device_info_recv != expected_mi_device_info:
-                raise AuthenticationError(f"Fatal error: device info mismatch. Received {mi_device_info_recv.hex()}, expected {expected_mi_device_info.hex()}")
+                raise AuthenticationError(
+                    f"Fatal error: device info mismatch. Received {mi_device_info_recv.hex()}, expected {expected_mi_device_info.hex()}"
+                )
 
             await self._write(CHAR_19_UUID, bytes.fromhex("00000300"))
             await self._write(CHAR_19_UUID, bytes.fromhex("0000000a0100"))
@@ -168,7 +174,7 @@ class MJYD2S:
             mi_device_info_send = hmac.new(
                 self.derived_key[16:32],
                 self.mi_random_key + self.mi_random_key_recv,
-                hashlib.sha256
+                hashlib.sha256,
             ).digest()
             await self._write(CHAR_19_UUID, bytes.fromhex("0100") + mi_device_info_send)
 
@@ -200,9 +206,11 @@ class MJYD2S:
         elif not self._queue_out.empty():
             LOGGER.debug("[%s] Connecting because out queue is not empty", self.mac)
 
-        if self._configuration is None or \
-            self._configuration.is_expired or \
-            not self._queue_out.empty():
+        if (
+            self._configuration is None
+            or self._configuration.is_expired
+            or not self._queue_out.empty()
+        ):
             await self.connect()
 
     async def disconnect(self):
@@ -255,10 +263,12 @@ class MJYD2S:
 
     @property
     def is_authenticated(self):
-        return self.mi_token is not None and \
-            self.derived_key is not None and \
-            self.mi_random_key_recv is not None and \
-            self.mi_random_key is not None
+        return (
+            self.mi_token is not None
+            and self.derived_key is not None
+            and self.mi_random_key_recv is not None
+            and self.mi_random_key is not None
+        )
 
     @property
     def outgoing_messages_count(self):
@@ -273,7 +283,9 @@ class MJYD2S:
             raise ResponseError("No response received")
 
         if response != expected:
-            raise ResponseError(f"Invalid response received; received {response.hex()}, expected {expected.hex()}")
+            raise ResponseError(
+                f"Invalid response received; received {response.hex()}, expected {expected.hex()}"
+            )
 
     async def _send_message(self, msg):
         if self.is_connected and self.is_authenticated:
@@ -291,8 +303,10 @@ class MJYD2S:
             )
 
     async def _write_message(self, msg):
-        hex_msg_count = self._msg_count.to_bytes(2, byteorder='little').hex()
-        msg_bytes = bytes.fromhex(hex_msg_count) + self._encrypt_message(msg.get_bytes())
+        hex_msg_count = self._msg_count.to_bytes(2, byteorder="little").hex()
+        msg_bytes = bytes.fromhex(hex_msg_count) + self._encrypt_message(
+            msg.get_bytes()
+        )
         self._msg_count += 1
         await self._write(CHAR_TX_UUID, msg_bytes)
 
@@ -300,16 +314,20 @@ class MJYD2S:
         if expected_msg_count is not None:
             while True:
                 in_msg = await self._queue_in.get()
-                in_msg_count = int.from_bytes(in_msg[0:2], byteorder='little')
+                in_msg_count = int.from_bytes(in_msg[0:2], byteorder="little")
 
                 if in_msg_count == expected_msg_count:
                     return in_msg
         else:
             return await self._queue_in.get()
 
-    async def _get_response(self, expected_msg_count: int|None = None, decrypt: bool = True) -> bytes | None:
+    async def _get_response(
+        self, expected_msg_count: int | None = None, decrypt: bool = True
+    ) -> bytes | None:
         try:
-            response = await asyncio.wait_for(self._wait_response(expected_msg_count), timeout=REPLY_TIMEOUT)
+            response = await asyncio.wait_for(
+                self._wait_response(expected_msg_count), timeout=REPLY_TIMEOUT
+            )
 
             if decrypt:
                 return self._decrypt_message(response)
@@ -343,12 +361,14 @@ class MJYD2S:
             await self._write_message(msg)
 
     async def _notification_handler(self, sender, data):
-        if sender.uuid.lower() == CHAR_19_UUID.lower() or \
-            sender.uuid.lower() == CHAR_10_UUID.lower():
+        if (
+            sender.uuid.lower() == CHAR_19_UUID.lower()
+            or sender.uuid.lower() == CHAR_10_UUID.lower()
+        ):
             LOGGER.debug("[%s] << %s", self.mac, data.hex())
             self._queue_in.put_nowait(data)
         elif sender.uuid.lower() == CHAR_RX_UUID.lower():
-            msg_count = int.from_bytes(data[0:2], byteorder='little')
+            msg_count = int.from_bytes(data[0:2], byteorder="little")
             in_message = self._decrypt_message(data, msg_count)
             LOGGER.debug("[%s] << %s", self.mac, in_message.hex())
             if in_message[0:2] == bytes.fromhex("0703"):
@@ -382,40 +402,30 @@ class MJYD2S:
 
     def _encrypt_message(self, msg):
         nonce = self._compute_enc_nonce()
-        cipher = AES.new(
-            self.derived_key[16:32],
-            AES.MODE_CCM,
-            nonce=nonce,
-            mac_len=4
-        )
+        cipher = AES.new(self.derived_key[16:32], AES.MODE_CCM, nonce=nonce, mac_len=4)
         ciphertext, tag = cipher.encrypt_and_digest(msg)
         return ciphertext + tag
 
     def _decrypt_message(self, msg, msg_count=None):
         if msg_count is None:
-            msg_count = int.from_bytes(msg[0:2], byteorder='little')
+            msg_count = int.from_bytes(msg[0:2], byteorder="little")
 
         nonce = self._compute_dec_nonce(msg_count)
-        cipher = AES.new(
-            self.derived_key[0:16],
-            AES.MODE_CCM,
-            nonce=nonce,
-            mac_len=4
-        )
-        chipertext = msg[2:len(msg) - 4]
-        tag = msg[len(msg) - 4:]
+        cipher = AES.new(self.derived_key[0:16], AES.MODE_CCM, nonce=nonce, mac_len=4)
+        chipertext = msg[2 : len(msg) - 4]
+        tag = msg[len(msg) - 4 :]
         return cipher.decrypt_and_verify(chipertext, tag)
 
     def _compute_enc_nonce(self):
         nonce = 12 * [0]
         nonce[:4] = self.derived_key[36:40]
-        nonce[8: 10] = self._msg_count.to_bytes(2, byteorder='little')
+        nonce[8:10] = self._msg_count.to_bytes(2, byteorder="little")
         nonce[10:12] = [0, 0]
         return bytes(nonce)
 
     def _compute_dec_nonce(self, msg_count):
         nonce = 12 * [0]
         nonce[:4] = self.derived_key[32:36]
-        nonce[8:10] = msg_count.to_bytes(2, byteorder='little')
+        nonce[8:10] = msg_count.to_bytes(2, byteorder="little")
         nonce[10:12] = [0, 0]
         return bytes(nonce)

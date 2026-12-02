@@ -10,12 +10,16 @@ from .const import (
 NUMBER_KIND_BRIGHTNESS = "brightness"
 NUMBER_KIND_DURATION = "duration"
 
+
 async def async_setup_entry(hass, config_entry, async_add_entities):
     instance = hass.data[DOMAIN][config_entry.entry_id]
-    async_add_entities([
-        MJYD2SNumber(instance, config_entry, NUMBER_KIND_BRIGHTNESS),
-        MJYD2SNumber(instance, config_entry, NUMBER_KIND_DURATION)
-      ])
+    async_add_entities(
+        [
+            MJYD2SNumber(instance, config_entry, NUMBER_KIND_BRIGHTNESS),
+            MJYD2SNumber(instance, config_entry, NUMBER_KIND_DURATION),
+        ]
+    )
+
 
 class MJYD2SNumber(NumberEntity):
     def __init__(self, instance, config_entry, kind):
@@ -45,7 +49,9 @@ class MJYD2SNumber(NumberEntity):
             self._attr_native_unit_of_measurement = UnitOfTime.SECONDS
 
         instance.eventbus.add_listener(DEVICE_UPDATED_EVENT, self.config_updated)
-        instance.eventbus.add_listener(DEVICE_DISCONNECTED_EVENT, self.device_disconnected)
+        instance.eventbus.add_listener(
+            DEVICE_DISCONNECTED_EVENT, self.device_disconnected
+        )
 
     @property
     def name(self):
@@ -76,5 +82,9 @@ class MJYD2SNumber(NumberEntity):
         self.async_write_ha_state()
 
     async def async_will_remove_from_hass(self):
-        self._instance.eventbus.remove_listener(DEVICE_UPDATED_EVENT, self.config_updated)
-        self._instance.eventbus.remove_listener(DEVICE_DISCONNECTED_EVENT, self.device_disconnected)
+        self._instance.eventbus.remove_listener(
+            DEVICE_UPDATED_EVENT, self.config_updated
+        )
+        self._instance.eventbus.remove_listener(
+            DEVICE_DISCONNECTED_EVENT, self.device_disconnected
+        )

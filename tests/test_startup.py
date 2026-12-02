@@ -14,17 +14,24 @@ class DiscoverySchedulingTests(unittest.IsolatedAsyncioTestCase):
         self.tasks = []
         self.instance = SimpleNamespace(connect_if_needed=AsyncMock())
         names = (
-            "homeassistant", "homeassistant.config_entries", "homeassistant.const",
-            "homeassistant.core", "homeassistant.components",
+            "homeassistant",
+            "homeassistant.config_entries",
+            "homeassistant.const",
+            "homeassistant.core",
+            "homeassistant.components",
             "homeassistant.components.bluetooth",
             "homeassistant.components.bluetooth.match",
-            "_nightlight_startup_test.mjyd2s", "_nightlight_startup_test.const",
+            "_nightlight_startup_test.mjyd2s",
+            "_nightlight_startup_test.const",
         )
         modules = {name: ModuleType(name) for name in names}
         modules["homeassistant.config_entries"].ConfigEntry = object
         modules["homeassistant.const"].Platform = SimpleNamespace(
-            SWITCH="switch", NUMBER="number", BINARY_SENSOR="binary_sensor",
-            SELECT="select", SENSOR="sensor",
+            SWITCH="switch",
+            NUMBER="number",
+            BINARY_SENSOR="binary_sensor",
+            SELECT="select",
+            SENSOR="sensor",
         )
         modules["homeassistant.const"].CONF_MAC = "mac"
         modules["homeassistant.core"].HomeAssistant = object
@@ -33,12 +40,19 @@ class DiscoverySchedulingTests(unittest.IsolatedAsyncioTestCase):
         self.bluetooth.BluetoothScanningMode = SimpleNamespace(PASSIVE="passive")
         self.bluetooth.async_register_callback = Mock(return_value=Mock())
         modules["homeassistant.components.bluetooth.match"].ADDRESS = "address"
-        modules["homeassistant.components.bluetooth.match"].BluetoothCallbackMatcher = dict
-        modules["_nightlight_startup_test.mjyd2s"].MJYD2S = Mock(return_value=self.instance)
+        modules[
+            "homeassistant.components.bluetooth.match"
+        ].BluetoothCallbackMatcher = dict
+        modules["_nightlight_startup_test.mjyd2s"].MJYD2S = Mock(
+            return_value=self.instance
+        )
         modules["_nightlight_startup_test.const"].DOMAIN = "mijia_nightlight"
         modules["_nightlight_startup_test.const"].CONF_MI_TOKEN = "mi_token"
 
-        path = Path(__file__).resolve().parents[1] / "custom_components/mijia_nightlight/__init__.py"
+        path = (
+            Path(__file__).resolve().parents[1]
+            / "custom_components/mijia_nightlight/__init__.py"
+        )
         spec = importlib.util.spec_from_file_location("_nightlight_startup_test", path)
         self.integration = importlib.util.module_from_spec(spec)
         modules[spec.name] = self.integration
@@ -46,12 +60,16 @@ class DiscoverySchedulingTests(unittest.IsolatedAsyncioTestCase):
             spec.loader.exec_module(self.integration)
 
         self.hass = SimpleNamespace(
-            data={}, async_create_task=Mock(),
+            data={},
+            async_create_task=Mock(),
             config_entries=SimpleNamespace(async_forward_entry_setups=AsyncMock()),
         )
         self.entry = SimpleNamespace(
-            entry_id="nightlight", data={"mac": "AA:BB:CC:DD:EE:FF"}, options={},
-            async_on_unload=Mock(), add_update_listener=Mock(),
+            entry_id="nightlight",
+            data={"mac": "AA:BB:CC:DD:EE:FF"},
+            options={},
+            async_on_unload=Mock(),
+            add_update_listener=Mock(),
             async_create_background_task=Mock(side_effect=self.create_background_task),
         )
         self.assertTrue(await self.integration.async_setup_entry(self.hass, self.entry))

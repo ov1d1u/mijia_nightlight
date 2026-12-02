@@ -7,6 +7,7 @@ from .const import (
     DEVICE_DISCONNECTED_EVENT,
 )
 
+
 async def async_setup_entry(hass, config_entry, async_add_entities):
     instance = hass.data[DOMAIN][config_entry.entry_id]
     async_add_entities([MJYD2SSelect(instance, config_entry)])
@@ -21,13 +22,7 @@ class MJYD2SSelect(SelectEntity):
         self._attr_icon = "mdi:sun-wireless"
         self._attr_current_option = None
         self._attr_translation_key = "ambient_light"
-        self._attr_options = [
-            "pitch_black",
-            "dark",
-            "dim",
-            "slightly_lit",
-            "bright"
-        ]
+        self._attr_options = ["pitch_black", "dark", "dim", "slightly_lit", "bright"]
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, config_entry.entry_id)},
             connections={(CONNECTION_BLUETOOTH, config_entry.data[CONF_MAC])},
@@ -37,7 +32,9 @@ class MJYD2SSelect(SelectEntity):
         )
 
         instance.eventbus.add_listener(DEVICE_UPDATED_EVENT, self.config_updated)
-        instance.eventbus.add_listener(DEVICE_DISCONNECTED_EVENT, self.device_disconnected)
+        instance.eventbus.add_listener(
+            DEVICE_DISCONNECTED_EVENT, self.device_disconnected
+        )
 
     @property
     def name(self):
@@ -78,5 +75,9 @@ class MJYD2SSelect(SelectEntity):
         self.async_write_ha_state()
 
     async def async_will_remove_from_hass(self):
-        self._instance.eventbus.remove_listener(DEVICE_UPDATED_EVENT, self.config_updated)
-        self._instance.eventbus.remove_listener(DEVICE_DISCONNECTED_EVENT, self.device_disconnected)
+        self._instance.eventbus.remove_listener(
+            DEVICE_UPDATED_EVENT, self.config_updated
+        )
+        self._instance.eventbus.remove_listener(
+            DEVICE_DISCONNECTED_EVENT, self.device_disconnected
+        )

@@ -1,5 +1,6 @@
 from abc import abstractmethod
 
+
 class Message:
     @abstractmethod
     def get_bytes(self) -> bytes:

@@ -4,7 +4,8 @@ XIAOMI_INC = "0000fe95-0000-1000-8000-00805f9b34fb"
 
 LOGGER = logging.getLogger(__name__)
 
-class MJYD2SDeviceData():
+
+class MJYD2SDeviceData:
     def __init__(self, hass, discovery_info) -> None:
         self._discovery = discovery_info
         self._address = self._discovery.address
@@ -22,7 +23,7 @@ class MJYD2SDeviceData():
 
     @property
     def is_supported(self):
-        data = self._discovery.service_data.get(XIAOMI_INC) 
+        data = self._discovery.service_data.get(XIAOMI_INC)
         if data and len(data) >= 4:
             if data[2] + (data[3] << 8) == 0x07F6:
                 return True

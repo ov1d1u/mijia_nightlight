@@ -43,11 +43,14 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     return True
 
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Xiaomi Motion Activated Night Light 2 from a config entry."""
 
     mac = entry.options.get(CONF_MAC, None) or entry.data.get(CONF_MAC, None)
-    mi_token = entry.options.get(CONF_MI_TOKEN, None) or entry.data.get(CONF_MI_TOKEN, None)
+    mi_token = entry.options.get(CONF_MI_TOKEN, None) or entry.data.get(
+        CONF_MI_TOKEN, None
+    )
 
     instance = MJYD2S(hass, mac, mi_token)
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = instance
@@ -57,10 +60,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await instance.connect_if_needed()
 
     @callback
-    def _async_discovered_device(service_info: bluetooth.BluetoothServiceInfoBleak, change: bluetooth.BluetoothChange) -> None:
+    def _async_discovered_device(
+        service_info: bluetooth.BluetoothServiceInfoBleak,
+        change: bluetooth.BluetoothChange,
+    ) -> None:
         """Subscribe to bluetooth changes."""
         nonlocal connect_task
-        LOGGER.debug("[%s] New service_info: %s", service_info.address or mac, service_info)
+        LOGGER.debug(
+            "[%s] New service_info: %s", service_info.address or mac, service_info
+        )
         if connect_task is not None and not connect_task.done():
             return
 
@@ -77,7 +85,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             hass,
             _async_discovered_device,
             BluetoothCallbackMatcher({ADDRESS: mac}),
-            bluetooth.BluetoothScanningMode.PASSIVE
+            bluetooth.BluetoothScanningMode.PASSIVE,
         )
     )
 
@@ -95,6 +103,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if instance is not None:
             await instance.disconnect()
     return unload_ok
+
 
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Handle options update."""

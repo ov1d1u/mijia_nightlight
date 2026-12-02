@@ -1,6 +1,7 @@
 import asyncio
 
-class OutQueue():
+
+class OutQueue:
     def __init__(self):
         self._queue = asyncio.Queue()
         self._items_by_class = {}
