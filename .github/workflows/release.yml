@@ -15,7 +15,7 @@ jobs:
     name: Publish release
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check tag matches manifest version
         run: |
           version=$(jq -r .version custom_components/mijia_nightlight/manifest.json)
